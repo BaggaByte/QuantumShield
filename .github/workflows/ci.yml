@@ -60,5 +60,8 @@ jobs:
       - name: Run Transport Resilience & Wiring Tests
         run: npm run test:resilience
 
+      - name: Test service worker privacy
+        run: node --test scripts/test-shell.mjs
+
       - name: Run Production Bundle Build (Vite)
         run: npm run build

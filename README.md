@@ -1,6 +1,6 @@
 # 🛡️ QuantumShield — Post-Quantum Secure Messenger
 
-> **The world's only messenger where not even a quantum computer in 2050 can decrypt your past messages — and you don't need a phone number or email to prove it.**
+> Experimental browser messenger with hybrid key exchange. No independent security audit is claimed.
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.128-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Vite + React](https://img.shields.io/badge/Vite-8.3%20%7C%20React%2019-61DAFB?logo=react&logoColor=black)](https://vitejs.dev)
@@ -11,33 +11,11 @@
 
 ---
 
-## 🌟 The Core Breakthrough
+## Privacy boundaries
 
-Mainstream messaging platforms such as WhatsApp and Telegram rely on classical Elliptic Curve Diffie-Hellman (Curve25519). Today, nation-state adversaries execute **Harvest Now, Decrypt Later (HNDL)** attacks—recording encrypted network traffic in bulk to decrypt in the future using **Shor's Algorithm** on a quantum computer. While Signal pioneered PQXDH for native mobile clients in late 2023, it still requires mandatory phone number registration and centralized directory infrastructure.
+The service worker stores public application assets and displays generic notifications. The relay and push providers can observe delivery metadata. A compromised device or modified client can expose message content. Verify peer identities separately and use synthetic data when testing.
 
-**QuantumShield brings hybrid post-quantum secrecy directly to browser PWAs:**
-1. **Hybrid Post-Quantum Key Exchange:** Combines classical X25519 with **NIST FIPS 203 ML-KEM-768** (Module-Lattice Key Encapsulation). An attacker must break *both* discrete logarithms and high-dimensional lattice hardness simultaneously.
-2. **Identity Without Accounts:** No phone number, no email, no PII. Identity is an in-browser **Ed25519 signing keypair** (`QS·XXXX·XXXX`) portable via QR code.
-3. **Zero-Knowledge Ephemeral Relay:** The server never stores messages, keys, or user directories. All messages and file chunks are encrypted with **AES-256-GCM** before leaving your browser.
-4. **Client-Side Hardware Vault at Rest:** Chat history is stored strictly on your device inside an IndexedDB vault encrypted with an AES-256-GCM key derived from your private identity key.
-5. **WhatsApp Web Ergonomics:** A pure, production-grade dual-pane layout featuring real-time delivery double checkmarks (`✓`/`✓✓` cyan), vector circuit doodle wallpaper, audio/haptic feedback, and encrypted file streaming.
-
----
-
-## 📊 Architectural Comparison
-
-| Dimension | Classical Apps (Telegram, Slack) | Signal (PQXDH Mobile) | WhatsApp | **QuantumShield** |
-| :--- | :--- | :--- | :--- | :--- |
-| **Quantum Immunity (HNDL)** | ❌ Broken (RSA/ECC vulnerable) | ✅ Hybrid PQXDH (Kyber-1024) | ❌ Classical ECC vulnerable | ✅ **Quantum-Safe** (Dual-HKDF X25519 + NIST ML-KEM-768) |
-| **Identity & Account Model** | ❌ Email / Username / Phone | ❌ **Mandatory Phone Number / SIM** | ❌ **Mandatory Phone Number** | ✅ **Zero Accounts** (Ed25519 keypair, QR export) |
-| **Server Persistence** | ❌ Plaintext or cloud database | ⚠️ Server queues until delivered | ⚠️ Server queues + cloud backups | ✅ **Zero Server Persistence** (Ephemeral relay only) |
-| **Encrypted History at Rest** | ❌ Cloud archives | ⚠️ SQLite on device | ⚠️ Unencrypted cloud backups | ✅ **Client AES-256-GCM Vault** in IndexedDB |
-| **Group Chat Architecture** | ❌ Server manages and inspects | ⚠️ Server routes fanout via sender keys | ⚠️ Server routes fanout | ✅ **Client-Side Star Topology** (In-browser Hub re-encryption) |
-| **Push Notification Privacy** | ❌ Plaintext / sender leaks | ⚠️ Leaks metadata to APNs/FCM | ⚠️ Leaks metadata to APNs/FCM | ✅ **Zero-Knowledge VAPID Push** (Opaque wake-up signals) |
-| **Distribution & Platform** | ❌ Centralized corporate silos | ❌ Native iOS/Android app | ❌ Bound to App Stores | ✅ **Standalone PWA** (Runs in any modern browser) |
-| **Deployment Mode** | Cloud-hosted | Cloud-hosted | Cloud-hosted | ✅ **Self-Hostable / Zero-Config Docker** |
-
----
+Run `node --test scripts/test-shell.mjs` from frontend to check cache isolation, URL handling and notification privacy.
 
 ## 🚀 Key Features & Capabilities
 
@@ -68,7 +46,7 @@ Mainstream messaging platforms such as WhatsApp and Telegram rely on classical E
 - **Installable Desktop & Mobile App:** Fully compliant with PWA criteria (`manifest.json`, standalone display, 192px/512px maskable icons).
 - **Service Worker Caching:** Offline app shell precaching with network-first fallback (`sw.js`).
 - **RFC 8292 VAPID Push Protocol:** Automated NIST P-256 VAPID keypair lifecycle on the FastAPI backend.
-- **Zero-Knowledge Signal Guarantee:** Third-party push services (Apple APNs / Google FCM) receive only an opaque wake-up ping (`{"title": "QuantumShield", "body": "New encrypted signal received"}`). Push services have zero access to sender identities, room codes, or message contents.
+- **Notification privacy** — The lock screen shows a generic message and opens the app home page.
 
 ---
 
