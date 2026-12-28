@@ -11,6 +11,10 @@
 
 ---
 
+## Deployment boundaries
+
+Compose publishes the relay and browser on loopback. Use an HTTPS reverse proxy for remote browsers and forward WebSocket upgrades. Set ALLOWED_ORIGINS to exact browser origins, separated by commas or expressed as a JSON list. Include each approved preview origin explicitly. Wildcards are rejected. Origin filtering is not client authentication. Keep private key material out of image builds.
+
 ## Privacy boundaries
 
 The service worker stores public application assets and displays generic notifications. The relay and push providers can observe delivery metadata. A compromised device or modified client can expose message content. Verify peer identities separately and use synthetic data when testing.

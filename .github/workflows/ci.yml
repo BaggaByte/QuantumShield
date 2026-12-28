@@ -68,3 +68,18 @@ jobs:
 
       - name: Run Production Bundle Build (Vite)
         run: npm run build
+
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot an isolated disposable stack
+        run: docker compose up --build --wait --wait-timeout 100
+      - name: Exercise the browser entry point and proxied relay
+        run: |
+          curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:5173/ > /dev/null
+          curl -fsS http://127.0.0.1:5173/health | python -c "import json,sys; assert 'rooms_active' in json.load(sys.stdin)"
+          curl -fsS http://127.0.0.1:5173/sw.js > /dev/null
+      - if: always()
+        run: docker compose down

@@ -12,3 +12,7 @@ htmlcov/
 *.log
 .git
 .gitignore
+.env
+.env.*
+*.pem
+*.key

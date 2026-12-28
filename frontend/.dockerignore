@@ -5,3 +5,7 @@ dist-ssr
 .git
 .gitignore
 *.log
+.env
+.env.*
+*.pem
+*.key
