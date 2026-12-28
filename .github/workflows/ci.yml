@@ -2,9 +2,12 @@ name: QuantumShield CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master, release/readiness]
   pull_request:
     branches: [ main, master ]
+
+permissions:
+  contents: read
 
 jobs:
   backend-test:
