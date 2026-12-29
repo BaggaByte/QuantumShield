@@ -1,7 +1,7 @@
 import json
 from urllib.parse import urlsplit
 from pydantic_settings import BaseSettings, SettingsConfigDict, NoDecode
-from pydantic import field_validator
+from pydantic import field_validator, PositiveInt
 from typing import Annotated, List, Union, Optional
 
 class Settings(BaseSettings):
@@ -18,12 +18,12 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "https://quantumshield-five.vercel.app",
     ]
-    max_rooms: int = 100
-    max_participants_per_room: int = 8
-    max_message_size_bytes: int = 65536
-    room_ttl_seconds: int = 3600
-    unjoined_room_ttl_seconds: int = 300
-    rate_limit_rooms_per_min: int = 15
+    max_rooms: PositiveInt = 100
+    max_participants_per_room: PositiveInt = 8
+    max_message_size_bytes: PositiveInt = 262144
+    room_ttl_seconds: PositiveInt = 3600
+    unjoined_room_ttl_seconds: PositiveInt = 300
+    rate_limit_rooms_per_min: PositiveInt = 15
     vapid_private_pem: Optional[str] = None
     
     @field_validator("allowed_origins", mode="before")

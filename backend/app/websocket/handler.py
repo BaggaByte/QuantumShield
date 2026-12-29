@@ -3,7 +3,9 @@ QuantumShield Backend - WebSocket Handler
 Routes handshake and encrypted messages between participants.
 The server processes only routing metadata; message content is opaque ciphertext.
 """
+import asyncio
 import json
+from app.config import settings
 import logging
 import time
 from fastapi import WebSocket, WebSocketDisconnect
@@ -12,12 +14,12 @@ from app.push import push_manager
 
 logger = logging.getLogger("quantumshield.websocket")
 
-MAX_MESSAGE_BYTES = 262144  # 256KB to support encrypted file chunks
+MAX_MESSAGE_BYTES = settings.max_message_size_bytes
 
 async def safe_send_json(ws: WebSocket, data: dict) -> bool:
     """Safely dispatches JSON over a WebSocket without throwing on disconnect or socket failure."""
     try:
-        await ws.send_json(data)
+        await asyncio.wait_for(ws.send_json(data), timeout=5)
         return True
     except Exception as e:
         logger.debug(f"WebSocket send failure: {e}")
@@ -67,14 +69,25 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
             })
 
         # Main message loop
-        async for raw in websocket.iter_text():
+        while True:
+            remaining = room.created_at + settings.room_ttl_seconds - time.time()
+            if remaining <= 0 or room_manager.get_room(room_id) is not room:
+                await websocket.close(code=4004)
+                return
+            try:
+                raw = await asyncio.wait_for(websocket.receive_text(), timeout=remaining)
+            except asyncio.TimeoutError:
+                await websocket.close(code=4004)
+                return
             if len(raw.encode()) > MAX_MESSAGE_BYTES:
                 await safe_send_json(websocket, {"type": "error", "message": "Message too large"})
                 continue
 
             try:
                 msg = json.loads(raw)
-            except json.JSONDecodeError:
+                if not isinstance(msg, dict) or not isinstance(msg.get("type"), str):
+                    raise ValueError("Expected a typed message")
+            except (ValueError, RecursionError):
                 await safe_send_json(websocket, {"type": "error", "message": "Invalid JSON"})
                 continue
 
@@ -87,7 +100,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
                 current_room = room_manager.get_room(room_id)
                 if current_room:
                     roster = current_room.get_participants_info()
-                    for p in current_room.participants.values():
+                    for p in list(current_room.participants.values()):
                         await safe_send_json(p.websocket, {
                             "type": "participant_list",
                             "room_id": room_id,
@@ -146,7 +159,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
                         continue
 
                     current_room.handshake_complete = True
-                    for p in current_room.participants.values():
+                    for p in list(current_room.participants.values()):
                         await safe_send_json(p.websocket, {
                             "type": "session_established",
                             "mode": current_room.crypto_mode,
@@ -170,7 +183,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
             if updated_room:
                 # Notify remaining participants with updated roster and hub id
                 roster = updated_room.get_participants_info()
-                for remaining_p in updated_room.participants.values():
+                for remaining_p in list(updated_room.participants.values()):
                     await safe_send_json(remaining_p.websocket, {
                         "type": "participant_list",
                         "room_id": room_id,

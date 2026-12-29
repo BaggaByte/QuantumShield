@@ -10,6 +10,7 @@ import logging
 from typing import Dict, Optional, List
 from dataclasses import dataclass, field
 from fastapi import WebSocket
+from app.config import settings
 
 logger = logging.getLogger("quantumshield.rooms")
 
@@ -30,7 +31,7 @@ class Room:
     crypto_mode: Optional[str] = None  # classical | hybrid
     handshake_complete: bool = False
     hub_id: Optional[str] = None
-    max_participants: int = 8
+    max_participants: int = settings.max_participants_per_room
 
     def is_full(self) -> bool:
         return len(self.participants) >= self.max_participants
@@ -60,11 +61,11 @@ class Room:
         ]
 
 class RoomManager:
-    def __init__(self, max_rooms: int = 100):
+    def __init__(self, max_rooms: int = settings.max_rooms):
         self._rooms: Dict[str, Room] = {}
         self._max_rooms = max_rooms
 
-    def cleanup_expired_rooms(self, unjoined_ttl: float = 300.0, max_ttl: float = 3600.0) -> int:
+    def cleanup_expired_rooms(self, unjoined_ttl: float = settings.unjoined_room_ttl_seconds, max_ttl: float = settings.room_ttl_seconds) -> int:
         """Removes unjoined rooms older than unjoined_ttl (5m) and any rooms older than max_ttl (1h)."""
         now = time.time()
         to_delete = []
@@ -80,7 +81,7 @@ class RoomManager:
             logger.info(f"Cleaned up expired room {rid} ({reason})")
         return len(to_delete)
 
-    def create_room(self, unjoined_ttl: float = 300.0, max_ttl: float = 3600.0) -> Room:
+    def create_room(self, unjoined_ttl: float = settings.unjoined_room_ttl_seconds, max_ttl: float = settings.room_ttl_seconds) -> Room:
         self.cleanup_expired_rooms(unjoined_ttl=unjoined_ttl, max_ttl=max_ttl)
         if len(self._rooms) >= self._max_rooms:
             raise RuntimeError("Maximum room count reached")
@@ -97,7 +98,7 @@ class RoomManager:
         logger.info(f"Room created: {room_id}")
         return room
 
-    def get_room(self, room_id: str, unjoined_ttl: float = 300.0, max_ttl: float = 3600.0) -> Optional[Room]:
+    def get_room(self, room_id: str, unjoined_ttl: float = settings.unjoined_room_ttl_seconds, max_ttl: float = settings.room_ttl_seconds) -> Optional[Room]:
         rid = room_id.upper()
         room = self._rooms.get(rid)
         if room:
@@ -129,7 +130,7 @@ class RoomManager:
             del room.participants[participant_id]
             logger.info(f"Participant {participant_id} left room {room_id}")
             if room.participant_count() == 0:
-                del self._rooms[room_id]
+                del self._rooms[room.room_id]
                 logger.info(f"Room {room_id} deleted (empty)")
                 return None
 
@@ -155,6 +156,7 @@ class RoomManager:
         ]
 
     def room_count(self) -> int:
+        self.cleanup_expired_rooms()
         return len(self._rooms)
 
 room_manager = RoomManager()

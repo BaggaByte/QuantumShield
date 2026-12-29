@@ -62,10 +62,10 @@ class BenchmarkConfigResponse(BaseModel):
 
 # --- Endpoints ---------------------------------------------------------------
 
-from collections import defaultdict
+from collections import OrderedDict
 from fastapi import Request
 
-_ip_room_creations: dict[str, list[float]] = defaultdict(list)
+_ip_room_creations: OrderedDict[str, list[float]] = OrderedDict()
 
 @router.get("/health", response_model=HealthResponse, tags=["system"])
 async def health():
@@ -79,10 +79,13 @@ async def health():
 @router.post("/rooms", response_model=CreateRoomResponse, tags=["rooms"])
 async def create_room(request: Request):
     client_ip = request.client.host if request.client else "unknown"
-    now = time.time()
-    
-    # Rate limit: prune timestamps older than 60s
-    recent = [t for t in _ip_room_creations[client_ip] if now - t < 60.0]
+    now = time.monotonic()
+    # Oldest last activity first. Never evict an active quota to make space.
+    while _ip_room_creations and now - next(iter(_ip_room_creations.values()))[-1] >= 60:
+        _ip_room_creations.popitem(last=False)
+    if client_ip not in _ip_room_creations and len(_ip_room_creations) >= 10000:
+        raise HTTPException(status_code=503, detail="Room creation busy")
+    recent = [t for t in _ip_room_creations.get(client_ip, []) if now - t < 60.0]
     if len(recent) >= settings.rate_limit_rooms_per_min:
         logger.warning(f"Rate limit exceeded for room creation from IP {client_ip}")
         raise HTTPException(
@@ -92,6 +95,7 @@ async def create_room(request: Request):
     
     recent.append(now)
     _ip_room_creations[client_ip] = recent
+    _ip_room_creations.move_to_end(client_ip)
 
     try:
         room = room_manager.create_room(

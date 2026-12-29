@@ -396,3 +396,39 @@ def test_websocket_set_identity_broadcast(client):
             spoke_entry = next(p for p in hub_update["participants"] if p["alias"] == "Agent-Cipher")
             assert spoke_entry["fingerprint"] == "QS·ABCD·1234"
 
+
+def test_idle_socket_expires(client, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "room_ttl_seconds", 0.25)
+    room = room_manager.create_room()
+    with client.websocket_connect(f"/ws/room/{room.room_id}") as ws:
+        assert ws.receive_json()["type"] == "room_joined"
+        assert ws.receive()["code"] == 4004
+    assert room_manager.room_count() == 0
+
+
+def test_invalid_message_does_not_break_connection(client):
+    room = room_manager.create_room()
+    with client.websocket_connect(f"/ws/room/{room.room_id.lower()}") as ws:
+        assert ws.receive_json()["type"] == "room_joined"
+        for message in [None, [], {"type": []}]:
+            ws.send_json(message)
+            assert ws.receive_json()["type"] == "error"
+    assert room_manager.room_count() == 0
+
+
+def test_config_limits_must_be_positive():
+    from app.config import Settings
+    for field in ["max_rooms", "max_participants_per_room", "max_message_size_bytes",
+                  "room_ttl_seconds", "unjoined_room_ttl_seconds", "rate_limit_rooms_per_min"]:
+        with pytest.raises(ValueError):
+            Settings(**{field: 0})
+
+
+def test_prune_idle_rate_buckets(client, monkeypatch):
+    from collections import OrderedDict
+    from app.api import routes
+    buckets = OrderedDict(stale=[-100.0])
+    monkeypatch.setattr(routes, "_ip_room_creations", buckets)
+    assert client.post("/rooms").status_code == 200
+    assert "stale" not in buckets
