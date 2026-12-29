@@ -22,6 +22,7 @@ class Participant:
     role: str = "unknown"  # hub | spoke
     alias: str = ""
     fingerprint: str = ""
+    push_token: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
 
 @dataclass
 class Room:

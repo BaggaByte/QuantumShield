@@ -218,3 +218,9 @@ This software is protected under a **Proprietary All Rights Reserved License**.
 - Copying, cloning, distributing, sublicensing, or commercially exploiting any part of this software without prior written authorization from the copyright holder is **strictly prohibited**.
 
 See the full terms in the [LICENSE](./LICENSE) file.
+
+### Relay deployment limits
+
+Use one backend process per isolated relay. Room membership, quotas and push subscriptions are process-local. Configure the limits in docker-compose.yml for the deployment and terminate TLS at the ingress. Set ALLOWED_ORIGINS to explicit browser origins. The proxy may share the room-creation quota across users. Apply per-client limits at your trusted edge as well. Keep access logs containing room URLs private.
+
+Deploy the web and relay updates together. Push registration and removal require the per-connection bearer credential delivered only in the joining participant's initial message. The client keeps it in memory and the server clears subscriptions on disconnect. Re-enable push after reconnecting. The Compose test exercises eight concurrent rooms and sixteen sockets with no live push delivery. This is a functional check, not a capacity estimate.

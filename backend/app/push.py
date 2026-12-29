@@ -109,7 +109,7 @@ class PushManager:
             return False
         endpoint = str(subscription_info.get("endpoint", "")).strip()
         if not endpoint or not is_valid_push_endpoint(endpoint):
-            logger.warning(f"Rejected invalid or untrusted push endpoint: {endpoint[:40]}")
+            logger.warning("Rejected invalid or untrusted push endpoint")
             return False
 
         if room_id not in self._subscriptions:

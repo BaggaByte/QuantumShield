@@ -3,6 +3,7 @@ QuantumShield Backend - API Routes
 REST endpoints for room management, health, benchmarks, and security status.
 """
 import time
+import secrets
 import platform
 import sys
 import logging
@@ -63,7 +64,7 @@ class BenchmarkConfigResponse(BaseModel):
 # --- Endpoints ---------------------------------------------------------------
 
 from collections import OrderedDict
-from fastapi import Request
+from fastapi import Header, Request
 
 _ip_room_creations: OrderedDict[str, list[float]] = OrderedDict()
 
@@ -165,17 +166,29 @@ async def get_vapid_public_key():
     """Returns the RFC 8292 VAPID public key for Web Push subscription."""
     return VapidKeyResponse(public_key=push_manager.public_key)
 
+def require_push_session(room_id: str, participant_id: str, authorization: str) -> str:
+    room = room_manager.get_room(room_id)
+    member = room.participants.get(participant_id) if room else None
+    if not member or not secrets.compare_digest(
+        authorization.encode(), f"Bearer {member.push_token}".encode()
+    ):
+        raise HTTPException(status_code=403, detail="Active session required")
+    return room.room_id
+
+
 @router.post("/api/push/subscribe", tags=["push"])
-async def subscribe_push(req: PushSubscribeRequest):
+async def subscribe_push(req: PushSubscribeRequest, authorization: str = Header("")):
     """Registers a participant's Web Push subscription for zero-knowledge wake-up signals."""
-    success = push_manager.subscribe(req.room_id, req.participant_id, req.subscription)
+    room_id = require_push_session(req.room_id, req.participant_id, authorization)
+    success = push_manager.subscribe(room_id, req.participant_id, req.subscription)
     if not success:
         raise HTTPException(status_code=400, detail="Invalid push subscription payload")
     return {"status": "subscribed", "room_id": req.room_id}
 
 @router.post("/api/push/unsubscribe", tags=["push"])
-async def unsubscribe_push(req: PushUnsubscribeRequest):
+async def unsubscribe_push(req: PushUnsubscribeRequest, authorization: str = Header("")):
     """Removes a participant's Web Push subscription."""
-    push_manager.unsubscribe(req.room_id, req.participant_id)
+    room_id = require_push_session(req.room_id, req.participant_id, authorization)
+    push_manager.unsubscribe(room_id, req.participant_id)
     return {"status": "unsubscribed"}
 

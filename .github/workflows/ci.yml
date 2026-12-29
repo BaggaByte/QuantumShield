@@ -81,5 +81,7 @@ jobs:
           curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:5173/ > /dev/null
           curl -fsS http://127.0.0.1:5173/health | python -c "import json,sys; assert 'rooms_active' in json.load(sys.stdin)"
           curl -fsS http://127.0.0.1:5173/sw.js > /dev/null
+      - name: Verify 16 simultaneous proxy sockets and room cleanup
+        run: docker compose exec -T backend python tests/relay_smoke.py
       - if: always()
         run: docker compose down

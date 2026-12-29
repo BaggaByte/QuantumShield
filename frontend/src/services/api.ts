@@ -79,16 +79,16 @@ export const api = {
   securityStatus: () => fetchJSON<SecurityStatus>('api/security/status'),
   benchmarkConfig: () => fetchJSON<BenchmarkConfig>('api/benchmarks/config'),
   getVapidPublicKey: () => fetchJSON<{ public_key: string }>('api/push/vapid-public-key'),
-  subscribePush: (roomId: string, participantId: string, subscription: unknown) =>
+  subscribePush: (roomId: string, participantId: string, subscription: unknown, token: string) =>
     fetchJSON<{ status: string }>('api/push/subscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ room_id: roomId, participant_id: participantId, subscription }),
     }),
-  unsubscribePush: (roomId: string, participantId: string) =>
+  unsubscribePush: (roomId: string, participantId: string, token: string) =>
     fetchJSON<{ status: string }>('api/push/unsubscribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ room_id: roomId, participant_id: participantId }),
     }),
 };

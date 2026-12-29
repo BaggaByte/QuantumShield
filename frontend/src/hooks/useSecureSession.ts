@@ -152,6 +152,7 @@ export function useSecureSession(identity?: QSIdentity | null) {
     sessionIdRef.current = '';
     roomIdRef.current = '';
     participantIdRef.current = '';
+    pushService.bindSession('', undefined);
     roleRef.current = 'unknown';
     setMessages([]);
     setHandshakeState('idle');
@@ -890,6 +891,7 @@ export function useSecureSession(identity?: QSIdentity | null) {
         const isHub = role === 'hub' || role === 'initiator' || hubId === pid;
 
         participantIdRef.current = pid;
+        pushService.bindSession(pid, msg.push_token);
         roleRef.current = role;
         hubIdRef.current = hubId;
         isHubRef.current = isHub;

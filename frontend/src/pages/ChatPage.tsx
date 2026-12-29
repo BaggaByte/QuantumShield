@@ -154,12 +154,9 @@ export default function ChatPage({
   useEffect(() => {
     setIsStandalone(pushService.isStandalone());
     const perm = pushService.getPermission();
-    if (perm === "granted") {
-      setPushStatus("active");
-    } else if (perm === "denied") {
-      setPushStatus("denied");
-    }
-  }, []);
+    // Browser permission alone does not register this socket with the relay.
+    setPushStatus(perm === "denied" ? "denied" : "idle");
+  }, [roomState.participantId]);
 
   // --- Propagate Session State ----------------------------------------------
   useEffect(() => {
@@ -298,14 +295,15 @@ export default function ChatPage({
 
   // --- Push Toggle -----------------------------------------------------------
   const handleTogglePush = async () => {
+    if (!roomState.connected || !roomState.participantId || pushStatus === "loading") return;
     if (pushStatus === "denied") {
       alert("Push notifications are blocked in your browser settings. Please permit notifications for QuantumShield.");
       return;
     }
     setPushStatus("loading");
     if (pushStatus === "active") {
-      await pushService.unsubscribeFromRoom(activeRoomId, roomState.participantId);
-      setPushStatus("idle");
+      const removed = await pushService.unsubscribeFromRoom(activeRoomId, roomState.participantId);
+      setPushStatus(removed ? "idle" : "active");
     } else {
       const success = await pushService.subscribeToRoom(activeRoomId, roomState.participantId);
       if (success) {

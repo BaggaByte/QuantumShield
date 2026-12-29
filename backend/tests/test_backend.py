@@ -198,18 +198,26 @@ def test_push_subscribe_and_unsubscribe(client):
             },
         },
     }
-    r = client.post("/api/push/subscribe", json=sub_payload)
-    assert r.status_code == 200
-    assert r.json()["status"] == "subscribed"
-
-    # Unsubscribe
-    unsub_payload = {
-        "room_id": "TESTROOM",
-        "participant_id": "test-pid-1",
-    }
-    r2 = client.post("/api/push/unsubscribe", json=unsub_payload)
-    assert r2.status_code == 200
-    assert r2.json()["status"] == "unsubscribed"
+    from app.push import push_manager
+    assert client.post("/api/push/subscribe", json=sub_payload).status_code == 403
+    room = room_manager.create_room()
+    with client.websocket_connect(f"/ws/room/{room.room_id}") as ws:
+        join = ws.receive_json()
+        assert "push_token" not in join["participants"][0]
+        auth = {"Authorization": "Bearer " + join["push_token"]}
+        identity = {"room_id": room.room_id, "participant_id": join["participant_id"]}
+        sub_payload.update(identity)
+        assert client.post("/api/push/subscribe", json=sub_payload).status_code == 403
+        assert client.post("/api/push/subscribe", json=sub_payload, headers=auth).status_code == 200
+        assert push_manager.get_subscription_count(room.room_id) == 1
+        with client.websocket_connect(f"/ws/room/{room.room_id}") as other:
+            wrong = {"Authorization": "Bearer " + other.receive_json()["push_token"]}
+            assert client.post("/api/push/unsubscribe", json=identity, headers=wrong).status_code == 403
+        assert client.post("/api/push/unsubscribe", json=identity, headers=auth).status_code == 200
+        assert push_manager.get_subscription_count(room.room_id) == 0
+        assert client.post("/api/push/subscribe", json=sub_payload, headers=auth).status_code == 200
+    assert push_manager.get_subscription_count(room.room_id) == 0
+    assert client.post("/api/push/subscribe", json=sub_payload, headers=auth).status_code == 403
 
 # --- Security & Hardening Tests -----------------------------------------------
 
@@ -236,7 +244,11 @@ def test_push_ssrf_rejection(client):
             "keys": {"p256dh": "key", "auth": "auth"},
         },
     }
-    r = client.post("/api/push/subscribe", json=untrusted_payload)
+    room = room_manager.create_room()
+    _, member = room_manager.join_room(room.room_id, MagicMock())
+    headers = {"Authorization": "Bearer " + member.push_token}
+    identity = dict(room_id=room.room_id, participant_id=member.participant_id)
+    r = client.post("/api/push/subscribe", json={**untrusted_payload, **identity}, headers=headers)
     assert r.status_code == 400
 
     attacker_domain = {
@@ -247,7 +259,7 @@ def test_push_ssrf_rejection(client):
             "keys": {"p256dh": "key", "auth": "auth"},
         },
     }
-    r2 = client.post("/api/push/subscribe", json=attacker_domain)
+    r2 = client.post("/api/push/subscribe", json={**attacker_domain, **identity}, headers=headers)
     assert r2.status_code == 400
 
 def test_unjoined_room_expiration():

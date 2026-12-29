@@ -50,6 +50,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
             "type": "room_joined",
             "room_id": room.room_id,
             "participant_id": participant.participant_id,
+            "push_token": participant.push_token,
             "role": participant.role,
             "hub_id": room.hub_id,
             "participant_count": room.participant_count(),
@@ -137,7 +138,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
                     # Trigger zero-knowledge wake-up push notification for subscribers
                     if msg_type in ("encrypted_message", "file_manifest"):
                         await push_manager.notify_room_background(
-                            room_id, exclude_participant_id=participant.participant_id
+                            room.room_id, exclude_participant_id=participant.participant_id
                         )
 
             elif msg_type == "set_crypto_mode":
@@ -179,6 +180,7 @@ async def websocket_room_handler(websocket: WebSocket, room_id: str):
         logger.error(f"WebSocket error: {e}", exc_info=True)
     finally:
         if room and participant:
+            push_manager.unsubscribe(room.room_id, participant.participant_id)
             updated_room = room_manager.leave_room(room_id, participant.participant_id)
             if updated_room:
                 # Notify remaining participants with updated roster and hub id

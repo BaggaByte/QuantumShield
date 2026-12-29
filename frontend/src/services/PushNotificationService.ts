@@ -15,6 +15,18 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 class PushNotificationService {
+  private activeSession?: { id: string; token: string };
+
+  public bindSession(id: string, token: unknown): void {
+    this.activeSession = id && typeof token === 'string' && token ? { id, token } : undefined;
+    this.isSubscribed = false;
+  }
+
+  private sessionToken(id: string): string {
+    if (this.activeSession?.id !== id) throw new Error('Push session unavailable');
+    return this.activeSession.token;
+  }
+
   private swRegistration: ServiceWorkerRegistration | null = null;
   private deferredPrompt: BeforeInstallPromptEvent | null = null;
   private isSubscribed: boolean = false;
@@ -148,7 +160,7 @@ class PushNotificationService {
       });
 
       // 3. Register subscription with backend room
-      await api.subscribePush(roomId, participantId, subscription.toJSON());
+      await api.subscribePush(roomId, participantId, subscription.toJSON(), this.sessionToken(participantId));
       this.isSubscribed = true;
       return true;
     } catch (err) {
@@ -168,7 +180,7 @@ class PushNotificationService {
           await subscription.unsubscribe();
         }
       }
-      await api.unsubscribePush(roomId, participantId);
+      await api.unsubscribePush(roomId, participantId, this.sessionToken(participantId));
       this.isSubscribed = false;
       return true;
     } catch (err) {
